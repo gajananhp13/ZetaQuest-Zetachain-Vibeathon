@@ -8,17 +8,18 @@ import plotly.express as px
 import pandas as pd
 import hashlib
 import base64
+from web3 import Web3
 
 # Production-grade app configuration with enhanced styling
 st.set_page_config(
-    page_title="CrossFi Quest",
+    page_title="ZetaChain Quest",
     page_icon="🚀",
     layout="wide",
     initial_sidebar_state="expanded",
     menu_items={
-        'Get Help': 'https://docs.crossfi.org',
+        'Get Help': 'https://docs.zetachain.com',
         'Report a bug': None,
-        'About': "CrossFi Quest - Learn blockchain, earn testnet tokens!"
+        'About': "ZetaChain Quest - Learn blockchain, earn testnet ZETA!"
     }
 )
 
@@ -369,25 +370,54 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# CrossFi Testnet Configuration
-CROSSFI_TESTNET_CONFIG = {
-    "chainId": "0x103D",  # 4157 in hex
-    "chainName": "CrossFi Testnet",
+# ZetaChain Athens Testnet Configuration (EVM)
+ZETA_TESTNET_CONFIG = {
+    "chainId": "0x1B59",  # 7001 in hex
+    "chainName": "ZetaChain Athens Testnet",
     "nativeCurrency": {
-        "name": "CrossFi",
-        "symbol": "XFI",
+        "name": "ZetaChain",
+        "symbol": "ZETA",
         "decimals": 18
     },
-    "rpcUrls": ["https://rpc.testnet.ms"],
-    "blockExplorerUrls": ["https://scan.testnet.ms"]
+    "rpcUrls": ["https://zetachain-athens-evm.blockpi.network/v1/rpc/public"],
+    "blockExplorerUrls": ["https://explorer.zetachain.com?network=athens"]
 }
+
+# Helpful URLs
+ZETA_DOCS_URL = "https://www.zetachain.com/docs/"
+ZETA_FAUCET_URL = "https://faucet.zetachain.com"
+ZETA_EXPLORER_URL = "https://explorer.zetachain.com?network=athens"
+
+# Cached Web3 provider for ZetaChain Athens
+@st.cache_resource(show_spinner=False)
+def init_web3_provider():
+    try:
+        return Web3(Web3.HTTPProvider(ZETA_TESTNET_CONFIG["rpcUrls"][0]))
+    except Exception:
+        return None
+
+def fetch_evm_balance_in_zeta(address: str) -> float:
+    """Return ZETA balance for an EVM address on Athens testnet (in ZETA)."""
+    try:
+        w3 = init_web3_provider()
+        if not w3 or not w3.is_connected():
+            return 0.0
+        if not w3.is_address(address):
+            return 0.0
+        wei = w3.eth.get_balance(Web3.to_checksum_address(address))
+        return float(w3.from_wei(wei, 'ether'))
+    except Exception:
+        return 0.0
 
 # Initialize Groq client with caching
 @st.cache_resource(show_spinner="🤖 Initializing AI...")
 def init_groq():
-    api_key = st.secrets.get("GROQ_API_KEY", "")
+    try:
+        api_key = st.secrets.get("GROQ_API_KEY", "")
+    except Exception:
+        api_key = ""
     if not api_key:
-        st.error("🔑 Please configure GROQ_API_KEY in Streamlit secrets to enable AI features")
+        # Non-blocking: allow app to run without AI
         return None
     return Groq(api_key=api_key)
 
@@ -429,29 +459,31 @@ def init_session_state():
         if key not in st.session_state:
             st.session_state[key] = value
 
-# Comprehensive lesson content
+# Comprehensive lesson content (ZetaChain)
 LESSON_CONTENT = {
     1: {
-        'title': 'Blockchain Fundamentals',
-        'description': 'Master the core concepts of blockchain technology',
+        'title': 'ZetaChain Fundamentals',
+        'description': 'Master ZetaChain omnichain concepts and architecture',
         'content': """
-        ## What is Blockchain?
+        ## What is ZetaChain?
         
-        Blockchain is a **distributed ledger technology** that maintains a continuously growing list of records, called blocks, linked and secured using cryptography.
+        ZetaChain is an EVM-compatible Layer 1 that enables native cross-chain interoperability with omnichain smart contracts. It lets you read/write state and move value across many chains using a single contract on ZetaChain.
         
         ### Key Features:
-        - **Decentralization**: No single point of control
-        - **Immutability**: Records cannot be altered once confirmed
-        - **Transparency**: All transactions are publicly verifiable
-        - **Consensus**: Network agreement on transaction validity
+        - **Omnichain Interoperability**: Call contracts and pass value across chains
+        - **EVM Compatibility**: Deploy Solidity contracts to zEVM
+        - **Unified Accounts**: Build universal user experiences
+        - **Cross-Chain Messaging**: Secure, generalized cross-chain function calls
         
-        ### How It Works:
-        1. **Transaction Initiation**: User initiates a transaction
-        2. **Broadcasting**: Transaction is broadcast to the network
-        3. **Validation**: Network nodes verify the transaction
-        4. **Block Creation**: Valid transactions are grouped into blocks
-        5. **Consensus**: Network agrees on the new block
-        6. **Chain Addition**: Block is added to the existing chain
+        ### Omnichain Flow (High-Level):
+        1. User triggers a function on ZetaChain
+        2. Contract executes and optionally initiates cross-chain call
+        3. ZetaChain relays message/value to destination chain
+        4. Destination chain executes corresponding logic
+
+        ### Learn more
+        - ZetaChain Docs: [Open Docs]({ZETA_DOCS_URL})
+        - Start Building: [Build a Universal App]({ZETA_DOCS_URL})
         """,
         'xp_reward': 100,
         'token_reward': 25,
@@ -459,30 +491,34 @@ LESSON_CONTENT = {
         'duration': 15
     },
     2: {
-        'title': 'CrossFi Platform Deep Dive',
-        'description': 'Explore CrossFi\'s unique Layer 1 blockchain architecture',
+        'title': 'ZetaChain Omnichain Architecture',
+        'description': 'Explore ZetaChain\'s omnichain design and cross-chain primitives',
         'content': """
-        ## CrossFi: Bridging Traditional Finance and Crypto
+        ## Omnichain by Design
         
-        CrossFi Chain is a **Layer 1 blockchain** that uniquely combines Cosmos SDK and Ethereum Virtual Machine (EVM) compatibility.
+        ZetaChain is a **Layer 1 blockchain** with native cross-chain support and zEVM.
         
         ### Architecture Highlights:
-        - **Dual Compatibility**: Both Cosmos and EVM ecosystems
-        - **Modular Design**: Synchronized components working as one
-        - **Financial Bridge**: Seamless fiat-to-crypto integration
-        - **High Performance**: Optimized for financial applications
+        - **zEVM**: EVM runtime for Solidity smart contracts
+        - **Omnichain Messaging**: Generalized cross-chain calls
+        - **Unified Liquidity**: Move value across chains securely
+        - **Developer Friendly**: Build once, reach many chains
         
         ### Core Components:
-        1. **Cosmos Integration**: IBC protocol for interoperability
-        2. **EVM Compatibility**: Run Ethereum smart contracts
-        3. **Native DeFi**: Built-in financial primitives
-        4. **Cross-Chain Bridge**: Multi-chain asset support
+        1. **zEVM**: Solidity-compatible execution
+        2. **Cross-Chain Module**: Messaging + value transfer
+        3. **ZETA Coin**: Fee token and cross-chain gas abstraction
+        4. **Oracles/Relayers**: Secure cross-chain verification
         
         ### Use Cases:
-        - Decentralized Finance (DeFi) applications
-        - Cross-border payments
-        - Digital asset management
-        - Traditional finance integration
+        - Omnichain DeFi and DEXs
+        - Cross-chain payments and remittances
+        - Unified NFT marketplaces
+        - Account abstraction across chains
+
+        ### Learn more
+        - ZetaChain Docs: [Open Docs]({ZETA_DOCS_URL})
+        - Universal Apps Overview: [Explore Tutorials]({ZETA_DOCS_URL})
         """,
         'xp_reward': 150,
         'token_reward': 40,
@@ -490,39 +526,38 @@ LESSON_CONTENT = {
         'duration': 20
     },
     3: {
-        'title': 'Cosmos SDK & EVM Integration',
-        'description': 'Understand the technical architecture of CrossFi',
+        'title': 'zEVM and Cross-Chain Calls',
+        'description': 'Understand ZetaChain zEVM and omnichain function calls',
         'content': """
-        ## The Power of Dual Architecture
+        ## zEVM + Omnichain Fundamentals
         
-        CrossFi's innovative approach combines the best of both blockchain ecosystems.
+        ZetaChain combines an EVM runtime with native cross-chain messaging.
         
-        ### Cosmos SDK Benefits:
-        - **Interoperability**: Connect with 50+ Cosmos chains
-        - **Modularity**: Pluggable components and upgrades
-        - **Sovereignty**: Independent governance and consensus
-        - **Performance**: Tendermint BFT consensus
+        ### Benefits:
+        - **Interoperability**: Connect to multiple EVM and non-EVM chains
+        - **Simplicity**: Single contract orchestrates cross-chain flows
+        - **Security**: Verified cross-chain state and value routing
+        - **Performance**: Optimized relaying and execution
         
-        ### EVM Compatibility:
-        - **Developer Friendly**: Use existing Ethereum tools
-        - **Smart Contracts**: Deploy Solidity contracts
-        - **Ecosystem Access**: Leverage Ethereum DeFi protocols
-        - **Migration Support**: Easy transition from Ethereum
+        ### zEVM Compatibility:
+        - **Developer Friendly**: Use Hardhat/Foundry/Remix
+        - **Smart Contracts**: Deploy Solidity contracts to ZetaChain
+        - **Ecosystem Access**: Tap into multi-chain liquidity
+        - **Migration Support**: Port from Ethereum and go omnichain
         
-        ### Integration Architecture:
+        ### Omnichain Diagram:
         ```
-        ┌─────────────────┐    ┌─────────────────┐
-        │   Cosmos SDK    │◄──►│      EVM        │
-        │   (Native)      │    │   (Ethereum)    │
-        └─────────────────┘    └─────────────────┘
-                │                       │
-                └───────────┬───────────┘
-                           │
-                   ┌───────────────┐
-                   │  CrossFi Core │
-                   │   Consensus   │
-                   └───────────────┘
+        ┌─────────────────┐    ┌──────────────────────────┐
+        │     zEVM        │◄──►│  External Chains (EVM/Non)│
+        │ (Solidity L1)   │    │  via ZetaChain messaging │
+        └─────────────────┘    └──────────────────────────┘
+                 │
+                 └────── Omnichain Calls + Value ──────▶
         ```
+
+        ### Learn more
+        - Build a Web App: [Frontend Starter]({ZETA_DOCS_URL})
+        - Universal Examples: [Overview]({ZETA_DOCS_URL})
         """,
         'xp_reward': 200,
         'token_reward': 60,
@@ -530,36 +565,40 @@ LESSON_CONTENT = {
         'duration': 25
     },
     4: {
-        'title': 'DeFi on CrossFi',
-        'description': 'Explore decentralized finance opportunities',
+        'title': 'DeFi on ZetaChain',
+        'description': 'Explore omnichain DeFi opportunities on ZetaChain',
         'content': """
-        ## DeFi Ecosystem on CrossFi
+        ## DeFi Ecosystem on ZetaChain
         
-        CrossFi provides a comprehensive DeFi infrastructure with traditional finance integration.
+        ZetaChain enables unified, cross-chain liquidity and omnichain DeFi.
         
         ### Native DeFi Features:
-        - **Automated Market Makers (AMM)**: Decentralized exchanges
-        - **Lending Protocols**: Borrow and lend digital assets
-        - **Yield Farming**: Earn rewards for providing liquidity
-        - **Synthetic Assets**: Exposure to traditional markets
+        - **Omnichain AMMs**: Trade assets across chains
+        - **Lending/Borrowing**: Cross-chain collateral
+        - **Yield Strategies**: Multi-chain yield aggregation
+        - **Bridgeless UX**: Simplified asset movement
         
         ### Unique Advantages:
-        1. **Fiat Integration**: Direct fiat on/off ramps
-        2. **Low Fees**: Efficient consensus mechanism
-        3. **Fast Finality**: Sub-second transaction confirmation
-        4. **Regulatory Compliance**: Built-in compliance features
+        1. **Unified UX**: Users stay on one chain
+        2. **Low Friction**: Abstract cross-chain gas with ZETA
+        3. **Secure Messaging**: Robust cross-chain verification
+        4. **Multi-Chain Reach**: Access users/liquidity anywhere
         
         ### DeFi Protocols:
-        - **CrossFi DEX**: Native decentralized exchange
-        - **Lending Pools**: Multi-asset lending platform
-        - **Staking Rewards**: Validator and delegator rewards
-        - **Cross-Chain Bridges**: Multi-chain asset support
+        - **Omnichain DEXes**
+        - **Cross-chain Lending Pools**
+        - **Staking/Validator Rewards**
+        - **Omnichain Bridges & Messaging**
         
         ### Getting Started:
-        1. Connect your wallet to CrossFi testnet
-        2. Obtain testnet XFI tokens from faucet
-        3. Interact with DeFi protocols
+        1. Connect your wallet to ZetaChain Athens testnet
+        2. Obtain testnet ZETA from the faucet
+        3. Interact with ZetaChain contracts and apps
         4. Earn rewards and gain experience
+
+        ### Learn more
+        - ZetaChain Docs: [Open Docs]({ZETA_DOCS_URL})
+        - Universal DEX: [Tutorial]({ZETA_DOCS_URL})
         """,
         'xp_reward': 250,
         'token_reward': 80,
@@ -567,25 +606,25 @@ LESSON_CONTENT = {
         'duration': 30
     },
     5: {
-        'title': 'Building on CrossFi',
-        'description': 'Learn to develop dApps on CrossFi platform',
+        'title': 'Building on ZetaChain',
+        'description': 'Learn to develop omnichain dApps on ZetaChain',
         'content': """
-        ## Developer Guide to CrossFi
+        ## Developer Guide to ZetaChain
         
-        Build the next generation of financial applications on CrossFi.
+        Build omnichain applications on ZetaChain's zEVM.
         
         ### Development Environment:
-        - **Solidity Support**: Use familiar Ethereum development tools
-        - **Cosmos SDK**: Access native blockchain features
-        - **Web3 Integration**: Standard Web3.js and Ethers.js
-        - **Testing Tools**: Comprehensive testnet environment
+        - **Solidity Support**: Hardhat/Foundry/Remix
+        - **zEVM**: Deploy contracts to ZetaChain
+        - **Web3 Integration**: Ethers/Web3 for RPC
+        - **Testing Tools**: Comprehensive Athens testnet
         
         ### Smart Contract Deployment:
         ```solidity
-        // Example CrossFi Smart Contract
+        // Example ZetaChain Smart Contract (simplified)
         pragma solidity ^0.8.0;
         
-        contract CrossFiDApp {
+        contract ZetaDApp {
             mapping(address => uint256) public balances;
             
             function deposit() public payable {
@@ -604,7 +643,11 @@ LESSON_CONTENT = {
         - **Hardhat**: Smart contract development framework
         - **Remix IDE**: Browser-based development environment
         - **MetaMask**: Wallet integration and testing
-        - **CrossFi Explorer**: Transaction and contract verification
+        - **ZetaChain Explorer**: Transactions and contracts
+
+        ### Learn more
+        - CLI & Localnet: [Tools]({ZETA_DOCS_URL})
+        - Build a Universal App: [Guide]({ZETA_DOCS_URL})
         
         ### Best Practices:
         1. **Security First**: Audit your smart contracts
@@ -628,7 +671,7 @@ ACHIEVEMENTS = {
         'icon': '🎯'
     },
     'level_5': {
-        'name': 'CrossFi Explorer',
+        'name': 'ZETA Explorer',
         'description': 'Reach level 5',
         'tokens': 200,
         'icon': '🗺️'
@@ -652,7 +695,7 @@ ACHIEVEMENTS = {
         'icon': '🔥'
     },
     'all_lessons': {
-        'name': 'CrossFi Expert',
+        'name': 'Omnichain Expert',
         'description': 'Complete all lessons',
         'tokens': 500,
         'icon': '👑'
@@ -666,7 +709,7 @@ def generate_quiz_questions(topic, difficulty="intermediate"):
         return get_fallback_questions(topic)
     
     try:
-        prompt = f"""Create 4 challenging multiple-choice questions about {topic} in CrossFi blockchain context.
+        prompt = f"""Create 4 challenging multiple-choice questions about {topic} in ZetaChain (zEVM, omnichain) context.
         Difficulty: {difficulty}
         
         Return valid JSON only:
@@ -681,7 +724,7 @@ def generate_quiz_questions(topic, difficulty="intermediate"):
             ]
         }}
         
-        Focus on practical CrossFi knowledge, DeFi concepts, and real-world applications."""
+        Focus on practical ZetaChain knowledge, omnichain DeFi concepts, and real-world applications."""
         
         response = groq_client.chat.completions.create(
             messages=[{"role": "user", "content": prompt}],
@@ -721,18 +764,18 @@ def get_fallback_questions(topic):
                 "explanation": "Cryptographic hashing creates unique fingerprints that make tampering detectable."
             }
         ],
-        'CrossFi Platform': [
+        'ZetaChain Platform': [
             {
-                "question": "What makes CrossFi unique among blockchain platforms?",
-                "options": ["A) Only supports Bitcoin", "B) Combines Cosmos and EVM", "C) Centralized system", "D) No smart contracts"],
+                "question": "What makes ZetaChain unique among blockchain platforms?",
+                "options": ["A) Only supports Bitcoin", "B) Native omnichain interoperability", "C) Centralized system", "D) No smart contracts"],
                 "correct": 1,
-                "explanation": "CrossFi uniquely combines Cosmos SDK and EVM for maximum compatibility."
+                "explanation": "ZetaChain enables native omnichain interoperability with zEVM."
             },
             {
-                "question": "CrossFi is primarily designed to bridge what two worlds?",
-                "options": ["A) Gaming and NFTs", "B) Traditional finance and crypto", "C) Social media platforms", "D) Cloud computing"],
+                "question": "ZetaChain primarily enables what capability?",
+                "options": ["A) Single-chain staking", "B) Omnichain contract calls and value transfer", "C) Off-chain data storage", "D) Private transactions only"],
                 "correct": 1,
-                "explanation": "CrossFi focuses on bridging traditional financial systems with cryptocurrency."
+                "explanation": "ZetaChain focuses on omnichain contract calls and secure value transfer."
             }
         ],
         'DeFi': [
@@ -745,7 +788,7 @@ def get_fallback_questions(topic):
         ]
     }
     
-    return question_bank.get(topic, question_bank['CrossFi Platform'])
+    return question_bank.get(topic, question_bank['ZetaChain Platform'])
 
 def calculate_level(xp):
     """Calculate user level with progressive XP requirements"""
@@ -784,28 +827,28 @@ def check_and_award_achievements():
         user_data['tokens'] += achievement['tokens']
         
         # Show achievement notification with latest Streamlit features
-        st.toast(f"{achievement['icon']} Achievement Unlocked: **{achievement['name']}**\n+{achievement['tokens']} XFI tokens!", icon="🏆")
+        st.toast(f"{achievement['icon']} Achievement Unlocked: **{achievement['name']}**\n+{achievement['tokens']} ZETA tokens!", icon="🏆")
         st.balloons()
 
 def render_wallet_connection():
     """Enhanced wallet connection interface"""
     st.markdown('<div class="wallet-card">', unsafe_allow_html=True)
-    st.subheader("🔗 CrossFi Testnet Wallet")
+    st.subheader("🔗 ZetaChain Testnet Wallet")
     
     if not st.session_state.wallet['connected']:
-        st.info("💡 Connect your wallet to claim earned tokens and interact with CrossFi testnet.")
+        st.info("💡 Connect your wallet to claim earned tokens and interact with ZetaChain Athens testnet.")
         
         # Display testnet configuration
-        with st.expander("📋 CrossFi Testnet Configuration", expanded=False):
+        with st.expander("📋 ZetaChain Athens Testnet Configuration", expanded=False):
             config_col1, config_col2 = st.columns(2)
             with config_col1:
-                st.code(f"""Network Name: {CROSSFI_TESTNET_CONFIG['chainName']}
-Chain ID: {CROSSFI_TESTNET_CONFIG['chainId']}
-Symbol: {CROSSFI_TESTNET_CONFIG['nativeCurrency']['symbol']}
+                st.code(f"""Network Name: {ZETA_TESTNET_CONFIG['chainName']}
+Chain ID: {ZETA_TESTNET_CONFIG['chainId']}
+Symbol: {ZETA_TESTNET_CONFIG['nativeCurrency']['symbol']}
                 """)
             with config_col2:
-                st.code(f"""RPC URL: {CROSSFI_TESTNET_CONFIG['rpcUrls'][0]}
-Explorer: {CROSSFI_TESTNET_CONFIG['blockExplorerUrls'][0]}
+                st.code(f"""RPC URL: {ZETA_TESTNET_CONFIG['rpcUrls'][0]}
+Explorer: {ZETA_TESTNET_CONFIG['blockExplorerUrls'][0]}
                 """)
         
         # Wallet connection buttons
@@ -813,47 +856,58 @@ Explorer: {CROSSFI_TESTNET_CONFIG['blockExplorerUrls'][0]}
         wallet_col1, wallet_col2, wallet_col3 = st.columns(3)
         
         with wallet_col1:
-            if st.button("🦊 MetaMask", type="primary", use_container_width=True):
+            if st.button("🦊 MetaMask (zEVM)", type="primary", width='stretch'):
                 # Simulate MetaMask connection
                 st.session_state.wallet.update({
                     'connected': True,
                     'address': f"0x{random.randint(10**15, 10**16-1):016x}",
-                    'network': 'CrossFi Testnet',
-                    'balance': round(random.uniform(0.1, 10.0), 4)
+                    'network': 'ZetaChain Athens',
+                    'balance': 0.0
                 })
+                # Try real-time RPC balance fetch
+                try:
+                    bal = fetch_evm_balance_in_zeta(st.session_state.wallet['address'])
+                    st.session_state.wallet['balance'] = round(bal, 6)
+                except Exception:
+                    pass
                 st.success("🎉 MetaMask connected successfully!")
                 check_and_award_achievements()
                 st.rerun()
         
         with wallet_col2:
-            if st.button("🔵 Keplr Wallet", use_container_width=True):
+            if st.button("🔵 ZetaHub", width='stretch'):
                 st.session_state.wallet.update({
                     'connected': True,
-                    'address': f"crossfi{random.randint(10**10, 10**11-1)}",
-                    'network': 'Cosmos Hub',
-                    'balance': round(random.uniform(0.1, 10.0), 4)
+                    'address': f"zeta{random.randint(10**10, 10**11-1)}",
+                    'network': 'ZetaHub',
+                    'balance': 0.0
                 })
-                st.success("🎉 Keplr connected successfully!")
+                st.success("🎉 ZetaHub connected successfully!")
                 check_and_award_achievements()
                 st.rerun()
         
         with wallet_col3:
-            if st.button("⚡ CrossFi Wallet", use_container_width=True):
+            if st.button("⚡ MetaMask (Custom RPC)", width='stretch'):
                 st.session_state.wallet.update({
                     'connected': True,
-                    'address': f"xfi{random.randint(10**12, 10**13-1)}",
-                    'network': 'CrossFi Native',
-                    'balance': round(random.uniform(0.1, 10.0), 4)
+                    'address': f"0x{random.randint(10**15, 10**16-1):016x}",
+                    'network': 'ZetaChain Custom RPC',
+                    'balance': 0.0
                 })
-                st.success("🎉 CrossFi Wallet connected successfully!")
+                try:
+                    bal = fetch_evm_balance_in_zeta(st.session_state.wallet['address'])
+                    st.session_state.wallet['balance'] = round(bal, 6)
+                except Exception:
+                    pass
+                st.success("🎉 Wallet connected successfully!")
                 check_and_award_achievements()
                 st.rerun()
         
         # Instructions for manual setup
         st.markdown("### 📱 Manual Setup Instructions")
         st.markdown("""
-        1. **Add CrossFi Testnet** to your wallet using the configuration above
-        2. **Get testnet tokens** from the [CrossFi faucet](https://docs.crossfi.org)
+        1. **Add ZetaChain Athens Testnet** to your wallet using the configuration above
+        2. **Get testnet tokens** from the [ZetaChain faucet](https://faucet.zetachain.com)
         3. **Connect your wallet** using one of the buttons above
         4. **Start earning** tokens by completing lessons and quizzes!
         """)
@@ -865,31 +919,48 @@ Explorer: {CROSSFI_TESTNET_CONFIG['blockExplorerUrls'][0]}
         
         info_col1, info_col2 = st.columns(2)
         with info_col1:
-            st.metric("💰 Wallet Balance", f"{wallet['balance']:.4f} XFI")
+            st.metric("💰 Wallet Balance", f"{wallet['balance']:.6f} ZETA")
         with info_col2:
-            st.metric("🏆 Earned Tokens", f"{st.session_state.user_data['tokens']} XFI")
+            st.metric("🏆 Earned Tokens", f"{st.session_state.user_data['tokens']} ZETA")
         
         st.caption(f"Address: `{wallet['address']}`")
         
         # Token claiming interface
         available_tokens = st.session_state.user_data['tokens']
         if available_tokens > 0:
-            st.success(f"💎 **{available_tokens} XFI** tokens ready to claim!")
+            st.success(f"💎 **{available_tokens} ZETA** tokens ready to claim!")
             
-            if st.button("🎯 Claim Tokens", type="primary", use_container_width=True):
+            if st.button("🎯 Claim Tokens", type="primary", width='stretch'):
                 with st.spinner("Processing transaction..."):
                     time.sleep(2)  # Simulate transaction time
                 
-                # Update balances
-                st.session_state.wallet['balance'] += available_tokens * 0.001  # Convert to actual XFI
+                # Update balances (simulate credit in ZETA)
+                st.session_state.wallet['balance'] += available_tokens * 0.001
                 st.session_state.user_data['tokens'] = 0
                 
                 st.balloons()
-                st.success(f"✅ Successfully claimed {available_tokens} XFI tokens!")
+                st.success(f"✅ Successfully claimed {available_tokens} ZETA tokens!")
                 st.info(f"📤 Sent to: {wallet['address']}")
                 st.rerun()
         else:
             st.info("📚 Complete lessons and quizzes to earn more tokens!")
+
+        # Manual balance refresh for EVM addresses
+        if wallet['address'].startswith('0x'):
+            if st.button("🔄 Refresh Balance", type="secondary"):
+                bal = fetch_evm_balance_in_zeta(wallet['address'])
+                st.session_state.wallet['balance'] = round(bal, 6)
+                st.success("✅ Balance updated from ZetaChain RPC")
+                st.rerun()
+
+        # Helpful links
+        link_col1, link_col2, link_col3 = st.columns(3)
+        with link_col1:
+            st.link_button("📘 Docs", ZETA_DOCS_URL, type="secondary")
+        with link_col2:
+            st.link_button("🪙 Faucet", ZETA_FAUCET_URL, type="secondary")
+        with link_col3:
+            st.link_button("🔎 Explorer", ZETA_EXPLORER_URL, type="secondary")
         
         # Disconnect option
         if st.button("🔌 Disconnect Wallet", type="secondary"):
@@ -914,7 +985,7 @@ def render_lesson(lesson_id):
     header_col1, header_col2 = st.columns([3, 1])
     with header_col1:
         st.subheader(f"📚 Lesson {lesson_id}: {lesson['title']}")
-        st.caption(f"⏱️ {lesson['duration']} minutes • {lesson['difficulty']} • +{lesson['xp_reward']} XP • +{lesson['token_reward']} XFI")
+        st.caption(f"⏱️ {lesson['duration']} minutes • {lesson['difficulty']} • +{lesson['xp_reward']} XP • +{lesson['token_reward']} ZETA")
     
     with header_col2:
         if completed:
@@ -931,13 +1002,38 @@ def render_lesson(lesson_id):
     if lesson_id <= calculate_level(st.session_state.user_data['xp']) or lesson_id == 1 or completed:
         with st.container():
             st.markdown(lesson['content'])
+
+            # Mock charts per lesson for better visualization
+            if lesson_id in (2, 3, 4):
+                st.markdown("#### 📊 Visual Insights")
+                if lesson_id == 2:
+                    df = pd.DataFrame({
+                        'Component': ['zEVM', 'Messaging', 'ZETA', 'Oracles'],
+                        'Importance': [40, 30, 20, 10]
+                    })
+                    fig = px.pie(df, names='Component', values='Importance', title='Omnichain Components')
+                    st.plotly_chart(fig, use_container_width=True)
+                elif lesson_id == 3:
+                    df = pd.DataFrame({
+                        'Step': ['Call Start', 'Relay', 'Exec Dest', 'Ack'],
+                        'Latency (ms)': [120, 300, 200, 80]
+                    })
+                    fig = px.bar(df, x='Step', y='Latency (ms)', title='Cross-Chain Call Latency (Mock)')
+                    st.plotly_chart(fig, use_container_width=True)
+                elif lesson_id == 4:
+                    df = pd.DataFrame({
+                        'Protocol': ['DEX', 'Lending', 'Yield', 'Bridge'],
+                        'TVL (mock)': [55, 25, 12, 8]
+                    })
+                    fig = px.area(df, x='Protocol', y='TVL (mock)', title='DeFi TVL Distribution (Mock)')
+                    st.plotly_chart(fig, use_container_width=True)
         
         if not completed:
             st.markdown("---")
             
             complete_col1, complete_col2 = st.columns([2, 1])
             with complete_col1:
-                if st.button(f"🎯 Complete Lesson {lesson_id}", type="primary", use_container_width=True):
+                if st.button(f"🎯 Complete Lesson {lesson_id}", type="primary", width='stretch'):
                     # Mark lesson as completed
                     st.session_state.user_data['completed_lessons'].append(lesson_id)
                     st.session_state.user_data['xp'] += lesson['xp_reward']
@@ -948,7 +1044,7 @@ def render_lesson(lesson_id):
                     check_and_award_achievements()
                     
                     # Show completion message
-                    st.toast(f"🎉 Lesson {lesson_id} completed!\n+{lesson['xp_reward']} XP, +{lesson['token_reward']} XFI tokens", icon="✅")
+                    st.toast(f"🎉 Lesson {lesson_id} completed!\n+{lesson['xp_reward']} XP, +{lesson['token_reward']} ZETA tokens", icon="✅")
                     st.rerun()
             
             with complete_col2:
@@ -972,7 +1068,7 @@ def render_quiz_interface():
         with setup_col1:
             topic = st.selectbox(
                 "📚 Select Topic:",
-                ["Blockchain Fundamentals", "CrossFi Platform", "Cosmos SDK & EVM", "DeFi Concepts", "Smart Contract Development"],
+                ["Blockchain Fundamentals", "ZetaChain Platform", "zEVM & Omnichain", "DeFi Concepts", "Smart Contract Development"],
                 help="Choose a topic based on completed lessons"
             )
         
@@ -986,9 +1082,9 @@ def render_quiz_interface():
         
         # Token rewards info
         token_rewards = {"beginner": "20-40", "intermediate": "30-60", "advanced": "50-100"}
-        st.info(f"💰 Potential Rewards: {token_rewards[difficulty]} XFI tokens based on performance")
+        st.info(f"💰 Potential Rewards: {token_rewards[difficulty]} ZETA tokens based on performance")
         
-        if st.button("🚀 Start Quiz", type="primary", use_container_width=True):
+        if st.button("🚀 Start Quiz", type="primary", width='stretch'):
             with st.spinner("🤖 Generating AI-powered quiz questions..."):
                 questions = generate_quiz_questions(topic, difficulty)
                 
@@ -1029,7 +1125,7 @@ def render_quiz_interface():
             # Submit answer
             col1, col2 = st.columns([3, 1])
             with col1:
-                if st.button("✅ Submit Answer", type="primary", use_container_width=True):
+                if st.button("✅ Submit Answer", type="primary", width='stretch'):
                     selected_index = question['options'].index(answer)
                     is_correct = selected_index == question['correct']
                     
@@ -1093,7 +1189,7 @@ def render_quiz_interface():
             # Check for achievements
             check_and_award_achievements()
             
-            st.success(f"🎁 Earned: {tokens_earned} XFI tokens + {tokens_earned//2} XP!")
+            st.success(f"🎁 Earned: {tokens_earned} ZETA tokens + {tokens_earned//2} XP!")
             
             # Action buttons
             button_col1, button_col2 = st.columns(2)
@@ -1145,7 +1241,7 @@ def render_user_profile():
     with col2:
         st.metric(
             "🏆 Available Tokens", 
-            f"{user_data['tokens']} XFI",
+            f"{user_data['tokens']} ZETA",
             help="Testnet tokens ready to claim"
         )
         st.metric(
@@ -1206,7 +1302,7 @@ def render_user_profile():
                 with col2:
                     st.markdown(f"**{achievement['name']}**")
                     st.caption(achievement['description'])
-                    st.caption(f"Reward: +{achievement['tokens']} XFI")
+                    st.caption(f"Reward: +{achievement['tokens']} ZETA")
             if i < len(user_data['achievements']) - 1:
                 st.markdown("---")
     
@@ -1253,14 +1349,14 @@ def render_user_profile():
 def render_leaderboard():
     """Simulated leaderboard for engagement"""
     st.subheader("🏆 Global Leaderboard")
-    st.caption("See how you rank against other CrossFi learners!")
+    st.caption("See how you rank against other ZetaChain learners!")
     
     # Generate simulated leaderboard data
     current_user_score = st.session_state.user_data['xp']
     
     # Create realistic leaderboard
     leaderboard_data = []
-    names = ["CryptoMaster", "DeFiExplorer", "BlockchainPro", "CrossFiGuru", "TokenTrader",
+    names = ["CryptoMaster", "DeFiExplorer", "BlockchainPro", "ZetaGuru", "TokenTrader",
              "SmartContract", "CosmosExpert", "EVMDeveloper", "YieldFarmer", "LiquidityProvider"]
     
     for i, name in enumerate(names):
@@ -1319,8 +1415,8 @@ def main():
     # App header with enhanced branding
     st.markdown("""
     <div class="main-header">
-        <h1>🚀 CrossFi Quest: Learn & Earn</h1>
-        <p>Master CrossFi blockchain technology • Earn real testnet tokens • Build your DeFi future</p>
+        <h1>🚀 ZetaChain Quest: Learn & Earn</h1>
+        <p>Master ZetaChain and omnichain development • Earn ZETA on testnet • Build cross-chain apps</p>
     </div>
     """, unsafe_allow_html=True)
     
@@ -1334,11 +1430,11 @@ def main():
         
         action_col1, action_col2 = st.columns(2)
         with action_col1:
-            if st.button("🎯 Start Quiz", use_container_width=True):
+            if st.button("🎯 Start Quiz", width='stretch'):
                 st.info("💡 Navigate to the '🧠 Quiz' tab to test your knowledge and earn tokens!")
         
         with action_col2:
-            if st.button("💰 View Wallet", use_container_width=True):
+            if st.button("💰 View Wallet", width='stretch'):
                 st.info("💡 Navigate to the '💰 Wallet' tab to connect your wallet and claim tokens!")
         
         # Wallet status with better formatting
@@ -1349,7 +1445,7 @@ def main():
         st.info(f"**Status:** {wallet_status}")
         
         if st.session_state.wallet['connected']:
-            st.success(f"**Balance:** {st.session_state.wallet['balance']:.4f} XFI")
+            st.success(f"**Balance:** {st.session_state.wallet['balance']:.4f} ZETA")
             st.caption(f"Address: {st.session_state.wallet['address'][:10]}...")
         else:
             st.warning("Connect your wallet to claim earned tokens!")
@@ -1364,9 +1460,26 @@ def main():
     ])
     
     with tab1:
-        st.header("📚 CrossFi Learning Path")
-        st.markdown("Complete lessons in order to unlock advanced topics and earn XFI tokens!")
+        st.header("📚 ZetaChain Learning Path")
+        st.markdown("Complete lessons in order to unlock advanced topics and earn ZETA tokens!")
         
+        # Learn tab KPIs and quick links
+        k1, k2, k3 = st.columns(3)
+        with k1:
+            st.metric("Lessons", f"{len(st.session_state.user_data['completed_lessons'])}/{len(LESSON_CONTENT)}")
+        with k2:
+            st.metric("Total XP", st.session_state.user_data['xp'])
+        with k3:
+            st.metric("Earned ZETA", st.session_state.user_data['tokens'])
+
+        l1, l2, l3 = st.columns(3)
+        with l1:
+            st.link_button("📘 Docs", ZETA_DOCS_URL, type="secondary")
+        with l2:
+            st.link_button("🪙 Faucet", ZETA_FAUCET_URL, type="secondary")
+        with l3:
+            st.link_button("🔎 Explorer", ZETA_EXPLORER_URL, type="secondary")
+
         # Learning progress overview
         completed = len(st.session_state.user_data['completed_lessons'])
         total = len(LESSON_CONTENT)
@@ -1422,7 +1535,7 @@ def main():
         with kpi_col4:
             total_tokens = sum(LESSON_CONTENT[lid]['token_reward'] for lid in user_data['completed_lessons'])
             total_tokens += sum(30 if score >= 80 else 20 if score >= 60 else 10 for score in user_data['quiz_scores'])
-            st.metric("💎 Total Earned", f"{total_tokens} XFI")
+            st.metric("💎 Total Earned", f"{total_tokens} ZETA")
         
         # Learning journey visualization
         if user_data['completed_lessons'] or user_data['quiz_scores']:
@@ -1489,7 +1602,7 @@ def main():
                 'Achievement': achievement['name'],
                 'Progress': progress * 100,
                 'Status': '✅ Earned' if is_earned else '🔒 Locked',
-                'Reward': f"{achievement['tokens']} XFI"
+                'Reward': f"{achievement['tokens']} ZETA"
             })
         
         achievement_df = pd.DataFrame(achievement_progress)
@@ -1498,13 +1611,13 @@ def main():
     # Enhanced footer
     st.markdown("""
     <div class="app-footer">
-        <h3>🚀 CrossFi Quest</h3>
-        <p>Gamified blockchain education platform</p>
-        <p><strong>Learn • Earn • Build the future of decentralized finance</strong></p>
-        <p style="margin-top: 1rem; opacity: 0.8;">
-            🌐 <a href="https://crossfi.org" style="color: #06b6d4;">CrossFi.org</a> • 
-            📚 <a href="https://docs.crossfi.org" style="color: #06b6d4;">Documentation</a> • 
-            💬 <a href="https://discord.gg/crossfi" style="color: #06b6d4;">Community</a>
+        <h3>🚀 ZetaChain Quest</h3>
+        <p>Gamified omnichain education platform</p>
+        <p><strong>Learn • Earn • Build the future of cross-chain apps</strong></p>
+        <p style=\"margin-top: 1rem; opacity: 0.8;\">
+            🌐 <a href=\"https://www.zetachain.com\" style=\"color: #06b6d4;\">ZetaChain</a> • 
+            📚 <a href=\"https://docs.zetachain.com\" style=\"color: #06b6d4;\">Documentation</a> • 
+            💬 <a href=\"https://discord.gg/zetachain\" style=\"color: #06b6d4;\">Community</a>
         </p>
     </div>
     """, unsafe_allow_html=True)
